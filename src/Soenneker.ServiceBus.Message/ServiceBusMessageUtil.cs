@@ -32,23 +32,25 @@ public sealed class ServiceBusMessageUtil : IServiceBusMessageUtil
     [RequiresDynamicCode("The legacy serializer may require runtime code generation. Supply a generated JsonSerializerContext instead.")]
     public ServiceBusMessage? BuildMessage<TMessage>(TMessage message, string type) where TMessage : Messages.Base.Message
     {
-        return BuildMessageStjUtf8(message, type, static value => JsonUtil.SerializeToUtf8Bytes(value), static value => JsonUtil.Serialize(value));
+        return BuildMessageStjUtf8(message, type, null, static (value, _) => JsonUtil.SerializeToUtf8Bytes(value),
+            static (value, _) => JsonUtil.Serialize(value));
     }
 
     public ServiceBusMessage? BuildMessage<TMessage>(TMessage message, string type, JsonSerializerContext jsonContext) where TMessage : Messages.Base.Message
     {
         ArgumentNullException.ThrowIfNull(jsonContext);
-        return BuildMessageStjUtf8(message, type,
-            value => JsonSerializer.SerializeToUtf8Bytes(value, value.GetType(), jsonContext),
-            value => JsonSerializer.Serialize(value, value.GetType(), jsonContext));
+        return BuildMessageStjUtf8(message, type, jsonContext,
+            static (value, context) => JsonSerializer.SerializeToUtf8Bytes(value, value.GetType(), context!),
+            static (value, context) => JsonSerializer.Serialize(value, value.GetType(), context!));
     }
 
-    private ServiceBusMessage? BuildMessageStjUtf8<TMessage>(TMessage message, string type, Func<TMessage, byte[]> serialize,
-        Func<TMessage, string?> serializeForLog) where TMessage : Messages.Base.Message
+    private ServiceBusMessage? BuildMessageStjUtf8<TMessage>(TMessage message, string type, JsonSerializerContext? context,
+        Func<TMessage, JsonSerializerContext?, byte[]> serialize,
+        Func<TMessage, JsonSerializerContext?, string?> serializeForLog) where TMessage : Messages.Base.Message
     {
         try
         {
-            byte[]? utf8Bytes = serialize(message);
+            byte[]? utf8Bytes = serialize(message, context);
 
             if (utf8Bytes is null)
                 throw new SerializationException("Couldn't serialize message of type " + type);
@@ -80,12 +82,13 @@ public sealed class ServiceBusMessageUtil : IServiceBusMessageUtil
         }
         catch (Exception ex)
         {
-            LogCriticalError(ex, type, message, serializeForLog);
+            LogCriticalError(ex, type, message, context, serializeForLog);
             return null;
         }
     }
 
-    private void LogCriticalError<TMessage>(Exception ex, string type, TMessage message, Func<TMessage, string?> serialize)
+    private void LogCriticalError<TMessage>(Exception ex, string type, TMessage message, JsonSerializerContext? context,
+        Func<TMessage, JsonSerializerContext?, string?> serialize)
     {
         if (!_logger.IsEnabled(LogLevel.Critical))
             return;
@@ -94,7 +97,7 @@ public sealed class ServiceBusMessageUtil : IServiceBusMessageUtil
         {
             try
             {
-                string? serialized = serialize(message);
+                string? serialized = serialize(message, context);
 
                 _logger.LogCritical(ex, "== ServiceBusMessageUtil: Error building service bus message. Type: {Type}, Message: {Message}", type, serialized);
             }
