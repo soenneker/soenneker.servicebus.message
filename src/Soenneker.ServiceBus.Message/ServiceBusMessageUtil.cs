@@ -14,6 +14,12 @@ namespace Soenneker.ServiceBus.Message;
 
 public sealed class ServiceBusMessageUtil : IServiceBusMessageUtil
 {
+    private static readonly Action<ILogger, string, string, Exception?> _creating =
+        LoggerMessage.Define<string, string>(LogLevel.Debug, default, "Creating message ({Type}): {Message}",
+            new LogDefineOptions { SkipEnabledCheck = true });
+    private static readonly Action<ILogger, string, int, Exception?> _oversized =
+        LoggerMessage.Define<string, int>(LogLevel.Error, default, "== ServiceBusMessageUtil: Message size is over limit. Type: {Type}, Size: {SizeBytes} bytes");
+
     private const int _messageLimitBytes = 260_096;
     private static readonly Encoding _utf8 = Encoding.UTF8;
 
@@ -59,7 +65,7 @@ public sealed class ServiceBusMessageUtil : IServiceBusMessageUtil
 
             if (size > _messageLimitBytes)
             {
-                _logger.LogError("== ServiceBusMessageUtil: Message size is over limit. Type: {Type}, Size: {SizeBytes} bytes", type, size);
+                _oversized(_logger, type, size, null);
 
                 return null;
             }
@@ -67,7 +73,7 @@ public sealed class ServiceBusMessageUtil : IServiceBusMessageUtil
             if (_log && _logger.IsEnabled(LogLevel.Debug))
             {
                 string payload = _utf8.GetString(utf8Bytes);
-                _logger.LogDebug("Creating message ({Type}): {Message}", type, payload);
+                _creating(_logger, type, payload, null);
             }
 
             var sbMessage = new ServiceBusMessage(utf8Bytes)
