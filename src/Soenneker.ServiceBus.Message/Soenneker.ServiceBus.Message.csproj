@@ -46,8 +46,8 @@
 
     <ItemGroup>
         <PackageReference Include="Azure.Messaging.ServiceBus" Version="7.21.0" />
-        <PackageReference Include="Soenneker.Messages.Base" Version="11.0.1283" />
-        <PackageReference Include="Soenneker.Utils.Json" Version="11.0.2876" />
+        <PackageReference Include="Soenneker.Messages.Base" Version="11.0.1284" />
+        <PackageReference Include="Soenneker.Utils.Json" Version="11.0.2878" />
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="11.0.1" />
